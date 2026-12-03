@@ -14,6 +14,11 @@ interface OptimizeImageOptions {
    */
   format?: OutputFormat;
   quality?: number;
+  /**
+   * 이미 목표 포맷이어도 다시 인코딩한다. AI 생성 이미지처럼 거의 무압축으로 오는
+   * JPEG를 줄일 때 쓴다. 결과가 더 크면 원본을 유지한다
+   */
+  reencode?: boolean;
 }
 
 const DEFAULT_MAX_WIDTH = 1920;
@@ -86,6 +91,7 @@ export async function optimizeImage(
     maxWidth = DEFAULT_MAX_WIDTH,
     format = "webp",
     quality = DEFAULT_QUALITY,
+    reencode = false,
   } = options;
   const targetType = `image/${format}`;
 
@@ -101,9 +107,10 @@ export async function optimizeImage(
   const sizeOnly = format === "webp";
 
   // 이미 목표 포맷이면 재인코딩으로 화질만 잃는다. AVIF는 WebP보다 효율적이라 그대로 둔다
+  const alreadyTarget = file.type === targetType;
   if (
     !needsResize &&
-    (file.type === targetType || (sizeOnly && file.type === "image/avif"))
+    ((alreadyTarget && !reencode) || (sizeOnly && file.type === "image/avif"))
   ) {
     return file;
   }
@@ -128,7 +135,10 @@ export async function optimizeImage(
   // 지원하지 않는 포맷을 요청하면 브라우저는 에러 없이 PNG를 돌려준다 (구버전 Safari의 WebP).
   // 타입을 확인하지 않으면 확장자와 내용이 어긋난 파일이 올라간다
   if (converted && converted.type === targetType) {
-    if (sizeOnly && !needsResize && converted.size >= file.size) return file;
+    // 포맷이 같으면 호환성 이유가 없으므로 jpeg 모드에서도 더 작은 쪽을 고른다
+    if ((sizeOnly || alreadyTarget) && !needsResize && converted.size >= file.size) {
+      return file;
+    }
     return new File([converted], replaceExtension(file.name, EXTENSIONS[format]), {
       type: targetType,
       lastModified: Date.now(),

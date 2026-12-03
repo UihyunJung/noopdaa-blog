@@ -133,6 +133,7 @@ packages/
 - GIF(애니메이션 유실)·SVG는 변환하지 않는다. WebP는 변환 결과가 더 크면 원본을 올리지만, JPEG(썸네일)는 호환성이 목적이라 용량이 늘어도 항상 변환한다. 브라우저가 해당 포맷을 인코딩하지 못하면 원본을 올린다
 - 저장 확장자는 `getImageExtension(file)` - `@/lib/image`로 **변환된 파일의 타입**에서 정한다. 원본 이름에서 따면 내용과 어긋나고, 확장자 없는 이름에서는 이름 전체가 확장자가 된다
 - 미디어 삭제(`media/actions.ts`)는 스토리지 `remove()` 결과를 확인한다. 권한이 없어도 에러 없이 빈 배열이 오므로, 빈 배열이면 공개 URL에 HEAD 요청을 보내 파일이 남아 있는지로 "삭제 실패"와 "이미 없음"을 구분한다. `storage.objects`에 SELECT 정책이 없으면 `remove()`가 조용히 아무것도 지우지 않는다
+- AI 생성 썸네일(`api/generate-thumbnail`)은 Groq로 프롬프트를 만들고 Cloudflare Workers AI(`flux-2-klein-4b`, 1344x768)로 그린다. 무료 플랜 한도는 계정 전체 하루 10,000 Neurons(장당 약 100)이고 넘으면 과금 없이 실패한다. 결과가 거의 무압축 JPEG(약 700KB)라 업로드 전에 `optimizeImage(..., { reencode: true })`로 다시 압축한다. 외부 모델은 예고 후 종료되므로(2026-08 Groq Llama 3.1 종료로 기능이 멈춘 적 있음) 실패 시 서버 로그의 API 응답부터 확인한다
 - 아바타·사이트 이미지(대문·OG)는 교체 시 기존 파일을 지워 용량이 쌓이지 않으므로 변환하지 않는다
 
 **React Compiler:**
@@ -213,6 +214,7 @@ packages/
 **admin 전용:**
 - `GEMINI_API_KEY` (AI slug 생성, 서버 전용)
 - `GROQ_API_KEY` (커버 이미지 프롬프트 생성, 서버 전용)
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (커버 이미지 생성 - Workers AI, 서버 전용)
 
 **blog 전용:**
 - `RESEND_API_KEY` (이메일 알림)

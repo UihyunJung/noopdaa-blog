@@ -11,7 +11,7 @@ Turborepo 기반의 모던 블로그 플랫폼입니다.
 - **빌드**: Turborepo, pnpm
 - **최적화**: React Compiler
 - **이메일**: Resend
-- **AI**: Google Gemini 2.5 Flash (slug 생성), Groq Llama 3.1 + Pollinations.ai (커버 이미지 생성)
+- **AI**: Google Gemini 2.5 Flash (slug 생성), Groq GPT-OSS 20B + Cloudflare Workers AI FLUX.2 klein (커버 이미지 생성)
 
 ## 프로젝트 구조
 
@@ -57,6 +57,8 @@ EMAIL_FROM=noreply@example.com
 # apps/admin/.env.local (AI 기능용)
 GEMINI_API_KEY=your-gemini-api-key   # slug 생성
 GROQ_API_KEY=your-groq-api-key       # 커버 이미지 프롬프트 생성
+CLOUDFLARE_ACCOUNT_ID=your-account-id # 커버 이미지 생성 (Workers AI)
+CLOUDFLARE_API_TOKEN=your-api-token   # 커버 이미지 생성 (Workers AI)
 ```
 
 > **서버 전용 변수를 새로 추가할 때는 `turbo.json`의 `tasks.build.env` 배열에도 등록해야 합니다.**
@@ -100,7 +102,7 @@ pnpm build
 ### 관리자 (admin)
 - 포스트 작성/편집 (마크다운 에디터, 이미지 드래그 앤 드롭)
 - AI 기반 영문 slug 자동 생성 (Gemini 2.5 Flash)
-- AI 커버 이미지 자동 생성 (Groq으로 프롬프트 생성 → Pollinations.ai로 이미지 생성)
+- AI 커버 이미지 자동 생성 (Groq으로 프롬프트 생성 → Cloudflare Workers AI로 이미지 생성)
 - 카테고리/태그/댓글/미디어 관리
 - 방문자 통계 대시보드 (일별 조회수, 디바이스, 브라우저, 유입경로)
 - 블로그 설정 (대문 이미지, 좌우명·한 줄 소개, 추천 글, OG 이미지)

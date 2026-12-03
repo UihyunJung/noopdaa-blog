@@ -52,31 +52,55 @@ ${content.slice(0, 2000)}`,
   return text;
 }
 
-// Pollinations.ai로 이미지 생성 (무료, API 키 불필요)
-async function generateImage(
-  prompt: string
-): Promise<{ buffer: Buffer; contentType: string }> {
-  const encodedPrompt = encodeURIComponent(
-    `Blog thumbnail, professional clean design, no text: ${prompt}`
+// Cloudflare Workers AI로 이미지 생성 (무료 플랜: 하루 10,000 Neurons, 초과 시 과금 없이 실패)
+// flux-2-klein-4b는 가로형 크기를 지정할 수 있고 로고가 붙지 않는다. 1344x768 한 장에 약 100 Neurons
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+const IMAGE_WIDTH = 1344;
+const IMAGE_HEIGHT = 768;
+
+async function generateImage(prompt: string): Promise<Buffer> {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
+
+  if (!accountId || !apiToken) {
+    throw new Error("CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN이 설정되지 않았습니다.");
+  }
+
+  // 이 모델은 JSON이 아니라 multipart 본문만 받는다
+  const form = new FormData();
+  form.append("prompt", `Blog thumbnail, professional clean design, no text: ${prompt}`);
+  form.append("width", String(IMAGE_WIDTH));
+  form.append("height", String(IMAGE_HEIGHT));
+
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${IMAGE_MODEL}`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiToken}` },
+      body: form,
+    }
   );
 
-  // Pollinations.ai 무료 API (16:9 비율)
-  const imageUrl = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=1792&height=1024&nologo=true`;
-
-  const response = await fetch(imageUrl);
-
   if (!response.ok) {
+    console.error("Cloudflare AI error:", response.status, await response.text());
+    // 429: 하루 무료 한도 소진 또는 요청 과다
+    throw new Error(
+      response.status === 429
+        ? "오늘의 이미지 생성 한도를 모두 사용했습니다. 내일 다시 시도해주세요."
+        : "이미지 생성에 실패했습니다."
+    );
+  }
+
+  const data = await response.json();
+  const image = data.result?.image;
+
+  if (typeof image !== "string" || !image) {
+    console.error("Cloudflare AI error: 응답에 이미지가 없습니다.", data.errors);
     throw new Error("이미지 생성에 실패했습니다.");
   }
 
-  // Pollinations는 JPEG를 돌려준다. 실제 타입을 그대로 전달해야 클라이언트가 올바른 확장자로 저장한다
-  const contentType = response.headers.get("content-type") || "";
-  if (!contentType.startsWith("image/")) {
-    throw new Error("이미지 생성에 실패했습니다.");
-  }
-
-  const arrayBuffer = await response.arrayBuffer();
-  return { buffer: Buffer.from(arrayBuffer), contentType };
+  // base64 JPEG
+  return Buffer.from(image, "base64");
 }
 
 export async function POST(request: NextRequest) {
@@ -105,12 +129,12 @@ export async function POST(request: NextRequest) {
     const imagePrompt = await generatePromptFromContent(content);
 
     // 2. 이미지 생성 (저장하지 않고 바로 반환)
-    const { buffer: imageBuffer, contentType } = await generateImage(imagePrompt);
+    const imageBuffer = await generateImage(imagePrompt);
 
     // 이미지를 blob으로 반환 (저장은 포스트 저장 시 처리)
     return new NextResponse(new Uint8Array(imageBuffer), {
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": "image/jpeg",
         "X-Image-Prompt": encodeURIComponent(imagePrompt),
       },
     });

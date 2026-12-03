@@ -107,10 +107,12 @@ export function PostEditor({
     if (!source) return null;
 
     // 썸네일은 og:image로 그대로 나가므로 WebP가 아닌 JPEG로 변환한다.
-    // 변환에 실패하면 원본을 올린다
-    const fileToUpload = await optimizeImage(source, { format: "jpeg" }).catch(
-      () => source
-    );
+    // 변환에 실패하면 원본을 올린다.
+    // AI 생성 이미지는 이미 JPEG지만 거의 무압축(약 700KB)이라 다시 인코딩해 줄인다
+    const fileToUpload = await optimizeImage(source, {
+      format: "jpeg",
+      reencode: data.type === "blob",
+    }).catch(() => source);
 
     const fileExt = getImageExtension(fileToUpload);
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
