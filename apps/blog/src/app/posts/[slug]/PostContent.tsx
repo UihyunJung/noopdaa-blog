@@ -19,7 +19,8 @@ export function PostContent({ content }: PostContentProps) {
         // rehype-slug: 헤딩 id 생성 (github-slugger 기반 — TableOfContents와 동일 알고리즘)
         rehypePlugins={[rehypeHighlight, rehypeSlug]}
         components={{
-          a: ({ href, children, ...props }) => (
+          // node는 react-markdown이 넘기는 AST 노드라 DOM 속성으로 흘리지 않는다
+          a: ({ href, children, node: _node, ...props }) => (
             <a
               href={href}
               target={href?.startsWith("http") ? "_blank" : undefined}
@@ -29,7 +30,7 @@ export function PostContent({ content }: PostContentProps) {
               {children}
             </a>
           ),
-          img: ({ src, alt, ...props }) => (
+          img: ({ src, alt, node: _node, ...props }) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={src}

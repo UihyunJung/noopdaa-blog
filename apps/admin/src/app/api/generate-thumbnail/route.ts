@@ -16,7 +16,9 @@ async function generatePromptFromContent(content: string): Promise<string> {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "llama-3.1-8b-instant",
+      // 추론 모델이라 추론에도 토큰을 쓴다. max_tokens가 작으면 답이 빈 문자열로 온다
+      model: "openai/gpt-oss-20b",
+      reasoning_effort: "low",
       messages: [
         {
           role: "user",
@@ -29,12 +31,14 @@ async function generatePromptFromContent(content: string): Promise<string> {
 ${content.slice(0, 2000)}`,
         },
       ],
-      max_tokens: 200,
+      max_tokens: 1000,
       temperature: 0.7,
     }),
   });
 
   if (!response.ok) {
+    // 모델 지원 종료(404) 같은 원인을 서버 로그에서 바로 알 수 있게 남긴다
+    console.error("Groq API error:", response.status, await response.text());
     throw new Error("프롬프트 생성에 실패했습니다.");
   }
 
@@ -49,7 +53,9 @@ ${content.slice(0, 2000)}`,
 }
 
 // Pollinations.ai로 이미지 생성 (무료, API 키 불필요)
-async function generateImage(prompt: string): Promise<Buffer> {
+async function generateImage(
+  prompt: string
+): Promise<{ buffer: Buffer; contentType: string }> {
   const encodedPrompt = encodeURIComponent(
     `Blog thumbnail, professional clean design, no text: ${prompt}`
   );
@@ -63,8 +69,14 @@ async function generateImage(prompt: string): Promise<Buffer> {
     throw new Error("이미지 생성에 실패했습니다.");
   }
 
+  // Pollinations는 JPEG를 돌려준다. 실제 타입을 그대로 전달해야 클라이언트가 올바른 확장자로 저장한다
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.startsWith("image/")) {
+    throw new Error("이미지 생성에 실패했습니다.");
+  }
+
   const arrayBuffer = await response.arrayBuffer();
-  return Buffer.from(arrayBuffer);
+  return { buffer: Buffer.from(arrayBuffer), contentType };
 }
 
 export async function POST(request: NextRequest) {
@@ -93,12 +105,12 @@ export async function POST(request: NextRequest) {
     const imagePrompt = await generatePromptFromContent(content);
 
     // 2. 이미지 생성 (저장하지 않고 바로 반환)
-    const imageBuffer = await generateImage(imagePrompt);
+    const { buffer: imageBuffer, contentType } = await generateImage(imagePrompt);
 
     // 이미지를 blob으로 반환 (저장은 포스트 저장 시 처리)
     return new NextResponse(new Uint8Array(imageBuffer), {
       headers: {
-        "Content-Type": "image/png",
+        "Content-Type": contentType,
         "X-Image-Prompt": encodeURIComponent(imagePrompt),
       },
     });

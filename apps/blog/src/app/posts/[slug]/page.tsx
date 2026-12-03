@@ -49,18 +49,29 @@ export async function generateMetadata({
   // 발췌에 마크다운 원문이 남아 있을 수 있어 메타 설명에는 서식을 걷어낸 텍스트를 쓴다
   const description = post.meta_description || makeExcerpt(post.excerpt || post.content, 160);
 
+  const title = post.meta_title || post.title;
+  const image = post.og_image || post.thumbnail_url;
+
   return {
-    title: post.meta_title || post.title,
+    title,
     description,
     alternates: {
       canonical: `/posts/${post.slug}`,
     },
     openGraph: {
-      title: post.meta_title || post.title,
+      title,
       description,
-      images: post.og_image || post.thumbnail_url ? [post.og_image || post.thumbnail_url!] : undefined,
+      images: image ? [image] : undefined,
       type: "article",
       publishedTime: post.published_at || undefined,
+    },
+    // twitter를 지정하지 않으면 layout의 사이트 공통 값(제목·이미지)을 그대로 물려받아
+    // X에 공유한 모든 글이 같은 미리보기로 나온다
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image ? [image] : undefined,
     },
   };
 }

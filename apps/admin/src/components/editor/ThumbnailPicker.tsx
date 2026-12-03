@@ -134,7 +134,9 @@ export function ThumbnailPicker({
       }
 
       const previewUrl = URL.createObjectURL(blob);
-      const filename = `ai-thumbnail-${Date.now()}.png`;
+      // 생성 서비스가 돌려주는 실제 포맷(현재 JPEG)에 맞춰 이름을 붙인다
+      const ext = blob.type === "image/png" ? "png" : "jpg";
+      const filename = `ai-thumbnail-${Date.now()}.${ext}`;
 
       onChange({
         type: "blob",
