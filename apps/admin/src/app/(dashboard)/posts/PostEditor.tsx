@@ -49,6 +49,10 @@ export function PostEditor({
   );
   const [slugSuggestions, setSlugSuggestions] = useState<string[]>([]);
   const [isGeneratingSlug, setIsGeneratingSlug] = useState(false);
+  // AI 요약 생성 중인 필드 (동시에 하나만)
+  const [generatingSummary, setGeneratingSummary] = useState<
+    "excerpt" | "meta" | null
+  >(null);
 
   // 기존 태그 이름 목록 (자동완성용)
   const existingTagNames = tags.map((tag) => tag.name);
@@ -83,6 +87,43 @@ export function PostEditor({
       toast.error("slug 생성에 실패했습니다.");
     } finally {
       setIsGeneratingSlug(false);
+    }
+  };
+
+  // AI로 본문을 요약해 요약(excerpt) 또는 메타 설명을 채운다
+  const handleGenerateSummary = async (type: "excerpt" | "meta") => {
+    if (!content.trim()) {
+      toast.error("글 내용을 먼저 작성해주세요.");
+      return;
+    }
+
+    if (generatingSummary) return;
+
+    setGeneratingSummary(type);
+    try {
+      const res = await fetch("/api/generate-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, title: title.trim(), content }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || !data.text) {
+        toast.error(data.error || "AI 생성에 실패했습니다.");
+        return;
+      }
+
+      if (type === "excerpt") {
+        setExcerpt(data.text);
+      } else {
+        setMetaDescription(data.text);
+      }
+    } catch (error) {
+      console.error("요약 생성 요청 실패:", error);
+      toast.error("AI 생성에 실패했습니다.");
+    } finally {
+      setGeneratingSummary(null);
     }
   };
 
@@ -361,9 +402,21 @@ export function PostEditor({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            요약
-          </label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              요약
+            </label>
+            <Button
+              variant="outline"
+              size="sm"
+              type="button"
+              onClick={() => handleGenerateSummary("excerpt")}
+              isLoading={generatingSummary === "excerpt"}
+              disabled={generatingSummary !== null}
+            >
+              AI 생성
+            </Button>
+          </div>
           <textarea
             className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
             rows={3}
@@ -452,9 +505,21 @@ export function PostEditor({
               placeholder="검색 결과에 표시될 제목"
             />
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                메타 설명
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  메타 설명
+                </label>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  onClick={() => handleGenerateSummary("meta")}
+                  isLoading={generatingSummary === "meta"}
+                  disabled={generatingSummary !== null}
+                >
+                  AI 생성
+                </Button>
+              </div>
               <textarea
                 className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/20 dark:border-gray-600 dark:bg-gray-800 dark:text-white"
                 rows={3}

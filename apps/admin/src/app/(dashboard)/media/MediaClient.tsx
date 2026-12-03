@@ -9,6 +9,7 @@ import { optimizeImage } from "@/lib/image";
 import type { Media } from "@/lib/types";
 import { ImSpinner8 } from "react-icons/im";
 import { uploadMedia, deleteMedia } from "./actions";
+import { MediaPreviewModal } from "./MediaPreviewModal";
 
 interface MediaClientProps {
   initialMedia: Media[];
@@ -16,6 +17,7 @@ interface MediaClientProps {
 
 export function MediaClient({ initialMedia }: MediaClientProps) {
   const [confirmTarget, setConfirmTarget] = useState<Media | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<Media | null>(null);
   const [actionTargetId, setActionTargetId] = useState<string | null>(null);
   const [isUploadPending, startUploadTransition] = useTransition();
   const [isDeletePending, startDeleteTransition] = useTransition();
@@ -111,14 +113,22 @@ export function MediaClient({ initialMedia }: MediaClientProps) {
           {initialMedia.map((item) => (
             <Card key={item.id} className="group relative overflow-hidden p-0">
               <div className="relative aspect-[4/3] bg-gray-100 dark:bg-gray-800">
-                <Image
-                  src={item.url}
-                  alt={item.filename}
-                  fill
-                  sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 16vw"
-                  className="object-contain"
-                />
-                <div className="absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                {/* 이미지 영역 전체가 크게 보기 버튼. 복사·삭제 버튼은 그 위에 겹쳐 둔다 */}
+                <button
+                  type="button"
+                  onClick={() => setPreviewTarget(item)}
+                  className="absolute inset-0 cursor-zoom-in"
+                  aria-label={`${item.filename} 크게 보기`}
+                >
+                  <Image
+                    src={item.url}
+                    alt={item.filename}
+                    fill
+                    sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 16vw"
+                    className="object-contain"
+                  />
+                </button>
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 bg-black/50 opacity-0 transition-opacity group-hover:opacity-100 [&>*]:pointer-events-auto">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -149,6 +159,12 @@ export function MediaClient({ initialMedia }: MediaClientProps) {
           ))}
         </div>
       )}
+
+      <MediaPreviewModal
+        item={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+        onCopy={copyToClipboard}
+      />
 
       <ConfirmModal
         isOpen={confirmTarget !== null}

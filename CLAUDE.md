@@ -213,7 +213,7 @@ packages/
 
 **admin 전용:**
 - `GEMINI_API_KEY` (AI slug 생성, 서버 전용)
-- `GROQ_API_KEY` (커버 이미지 프롬프트 생성, 서버 전용)
+- `GROQ_API_KEY` (커버 이미지 프롬프트 생성, 요약·메타 설명 AI 생성, 서버 전용)
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (커버 이미지 생성 - Workers AI, 서버 전용)
 
 **blog 전용:**
