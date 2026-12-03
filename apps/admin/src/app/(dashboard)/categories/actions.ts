@@ -33,7 +33,7 @@ export async function createCategory(
     return { ok: false, error: "카테고리 추가에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/categories");
+  revalidatePath("/categories");
   return { ok: true };
 }
 
@@ -63,7 +63,7 @@ export async function updateCategory(
     return { ok: false, error: "카테고리 수정에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/categories");
+  revalidatePath("/categories");
   return { ok: true };
 }
 
@@ -78,6 +78,6 @@ export async function deleteCategory(id: string): Promise<ActionResult> {
     return { ok: false, error: "카테고리 삭제에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/categories");
+  revalidatePath("/categories");
   return { ok: true };
 }

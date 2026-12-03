@@ -48,7 +48,7 @@ export async function updateSiteInfo(input: SiteInfoInput): Promise<ActionResult
 
   if (error) return { ok: false, error: "설정 저장에 실패했습니다." };
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/settings");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -104,7 +104,7 @@ export async function uploadSiteImage(
 
   if (updateError) return { ok: false, error: "설정 업데이트에 실패했습니다." };
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/settings");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -141,7 +141,7 @@ export async function removeSiteImage(type: ImageType): Promise<ActionResult> {
 
   if (error) return { ok: false, error: "이미지 삭제에 실패했습니다." };
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/settings");
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -168,7 +168,7 @@ export async function updateHeroPosts(postIds: string[]): Promise<ActionResult> 
 
   if (error) return { ok: false, error: "추천 글 저장에 실패했습니다." };
 
-  revalidatePath("/dashboard/settings");
+  revalidatePath("/settings");
   revalidatePath("/", "layout");
   return { ok: true };
 }

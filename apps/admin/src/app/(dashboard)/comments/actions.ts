@@ -18,7 +18,7 @@ export async function approveComment(id: string): Promise<ActionResult> {
     return { ok: false, error: "댓글 승인에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/comments");
+  revalidatePath("/comments");
   return { ok: true };
 }
 
@@ -33,6 +33,6 @@ export async function deleteComment(id: string): Promise<ActionResult> {
     return { ok: false, error: "댓글 삭제에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/comments");
+  revalidatePath("/comments");
   return { ok: true };
 }

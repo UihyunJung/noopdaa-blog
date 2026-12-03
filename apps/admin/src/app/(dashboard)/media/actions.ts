@@ -69,7 +69,7 @@ export async function uploadMedia(
     uploaded++;
   }
 
-  revalidatePath("/dashboard/media");
+  revalidatePath("/media");
   return { ok: true, data: { uploaded, failed } };
 }
 
@@ -118,6 +118,6 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
     return { ok: false, error: "미디어 삭제에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/media");
+  revalidatePath("/media");
   return { ok: true };
 }

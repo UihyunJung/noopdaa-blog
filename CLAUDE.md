@@ -88,6 +88,10 @@ packages/
 - `generateSlug(name)` - URL slug 생성 (한글 지원)
 - `formatDateKR(dateStr)` - 한국어 날짜 포맷
 
+**admin 경로와 revalidatePath:**
+- `(dashboard)`는 route group이라 URL에 포함되지 않는다. 미디어 화면은 `/media`이지 `/dashboard/media`가 아니다 (`/dashboard`는 대시보드 홈 하나뿐)
+- 서버 액션의 `revalidatePath()`에는 폴더 경로가 아니라 실제 URL을 적는다 (예: `revalidatePath("/media")`)
+
 **admin 인증 흐름:**
 - `proxy.ts`가 모든 요청에서 세션 체크 (Next.js 16에서 middleware → proxy로 명칭 변경)
 - 미인증 → `/login` 리다이렉트, 인증 완료 시 `/login` → `/dashboard` 리다이렉트

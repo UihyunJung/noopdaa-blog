@@ -23,7 +23,7 @@ export async function updateUsername(username: string): Promise<ActionResult> {
     return { ok: false, error: "닉네임 저장에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/profile");
   return { ok: true };
 }
 
@@ -76,7 +76,7 @@ export async function uploadAvatar(
     return { ok: false, error: "프로필 업데이트에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/profile");
   return { ok: true };
 }
 
@@ -107,6 +107,6 @@ export async function removeAvatar(): Promise<ActionResult> {
     return { ok: false, error: "아바타 삭제에 실패했습니다." };
   }
 
-  revalidatePath("/dashboard/profile");
+  revalidatePath("/profile");
   return { ok: true };
 }
