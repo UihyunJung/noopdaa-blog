@@ -9,6 +9,7 @@ import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { TagInput } from "@/components/editor/TagInput";
 import { ThumbnailPicker, type ThumbnailData } from "@/components/editor/ThumbnailPicker";
 import { generateSlug } from "@/lib/utils";
+import { getImageExtension, optimizeImage } from "@/lib/image";
 import { isValidSlug, ensureUniqueSlug } from "@/lib/slug-utils";
 import type { Post, Category, Tag, Media } from "@/lib/types";
 
@@ -95,11 +96,23 @@ export function PostEditor({
       return data.value;
     }
 
-    // 파일 또는 blob 업로드
-    const fileToUpload = data.type === "file" ? data.file : data.blob;
-    if (!fileToUpload) return null;
+    // 파일 또는 blob(AI 생성)을 File로 통일
+    const source =
+      data.type === "file"
+        ? data.file
+        : data.blob &&
+          new File([data.blob], data.filename || "thumbnail.png", {
+            type: data.blob.type || "image/png",
+          });
+    if (!source) return null;
 
-    const fileExt = data.type === "file" ? data.filename?.split(".").pop() : "png";
+    // 썸네일은 og:image로 그대로 나가므로 WebP가 아닌 JPEG로 변환한다.
+    // 변환에 실패하면 원본을 올린다
+    const fileToUpload = await optimizeImage(source, { format: "jpeg" }).catch(
+      () => source
+    );
+
+    const fileExt = getImageExtension(fileToUpload);
     const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
     const filePath = `uploads/${fileName}`;
 
@@ -116,15 +129,18 @@ export function PostEditor({
       .getPublicUrl(filePath);
 
     // 미디어 테이블에 등록
-    const size = fileToUpload instanceof File ? fileToUpload.size : fileToUpload.size;
-    const type = fileToUpload instanceof File ? fileToUpload.type : "image/png";
-
-    await supabase.from("media").insert({
-      filename: data.filename || fileName,
+    const { error: mediaError } = await supabase.from("media").insert({
+      filename: fileToUpload.name,
       url: publicUrl,
-      type,
-      size,
+      type: fileToUpload.type,
+      size: fileToUpload.size,
     });
+
+    if (mediaError) {
+      // 파일 업로드는 성공했으므로 썸네일은 그대로 쓰고, 라이브러리 등록 실패만 알린다
+      console.error("Media DB insert error:", mediaError);
+      toast.error("썸네일을 미디어 라이브러리에 등록하지 못했습니다.");
+    }
 
     return publicUrl;
   };

@@ -94,7 +94,7 @@ packages/
 - 라우트 그룹: `(auth)` = 공개, `(dashboard)` = 보호
 
 **마크다운:**
-- 에디터 (admin): `@uiw/react-md-editor`, 이미지 업로드 시 최대 1920px 자동 리사이징
+- 에디터 (admin): `@uiw/react-md-editor`, 이미지 업로드 시 최대 1920px 축소 + WebP 변환 (아래 "업로드 이미지 변환" 참고)
 - 렌더링 (blog): `react-markdown` + `remark-gfm` + `rehype-highlight`
 
 **Toast 알림:**
@@ -126,6 +126,14 @@ packages/
 - 배경 이미지는 CSS `background-image` 대신 Next.js `Image` 컴포넌트 + `fill` + `object-cover` 사용
 - 마크다운 본문 이미지: `PostContent`의 react-markdown `img` 컴포넌트 (외부 URL 대응)
 - HeroSection, 포스트 상세 커버 이미지에 `priority` 속성 적용
+
+**업로드 이미지 변환 (admin):**
+- `optimizeImage(file, options)` - `@/lib/image`. 브라우저 canvas로 1920px 초과분을 줄이고 더 작은 포맷으로 바꾼다 (Supabase 무료 플랜 스토리지 1GB 절약용). 브라우저 전용이라 서버 액션에서는 호출할 수 없고, 폼 제출 전 클라이언트에서 변환해 넘긴다
+- 본문 이미지(`useImageUpload`)와 미디어 관리는 **WebP**, 포스트 썸네일은 **JPEG**. 썸네일은 `thumbnail_url`이 og:image로 그대로 나가서 크롤러 호환성이 확실한 포맷을 쓴다
+- GIF(애니메이션 유실)·SVG는 변환하지 않는다. WebP는 변환 결과가 더 크면 원본을 올리지만, JPEG(썸네일)는 호환성이 목적이라 용량이 늘어도 항상 변환한다. 브라우저가 해당 포맷을 인코딩하지 못하면 원본을 올린다
+- 저장 확장자는 `getImageExtension(file)` - `@/lib/image`로 **변환된 파일의 타입**에서 정한다. 원본 이름에서 따면 내용과 어긋나고, 확장자 없는 이름에서는 이름 전체가 확장자가 된다
+- 미디어 삭제(`media/actions.ts`)는 스토리지 `remove()` 결과를 확인한다. 권한이 없어도 에러 없이 빈 배열이 오므로, 빈 배열이면 공개 URL에 HEAD 요청을 보내 파일이 남아 있는지로 "삭제 실패"와 "이미 없음"을 구분한다. `storage.objects`에 SELECT 정책이 없으면 `remove()`가 조용히 아무것도 지우지 않는다
+- 아바타·사이트 이미지(대문·OG)는 교체 시 기존 파일을 지워 용량이 쌓이지 않으므로 변환하지 않는다
 
 **React Compiler:**
 - `reactCompiler: true` 활성화됨 (blog, admin 양쪽 `next.config.ts`)

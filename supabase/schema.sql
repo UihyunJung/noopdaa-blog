@@ -419,7 +419,9 @@ CREATE OR REPLACE TRIGGER on_page_view_inserted
 -- Supabase Dashboard > Storage에서 'media' 버킷을 생성하고
 -- Public access를 활성화하세요.
 
--- Storage Policy (SQL Editor가 아닌 Dashboard에서 설정)
+-- Storage Policy (storage.objects, bucket_id = 'media')
 -- INSERT: authenticated users만
--- SELECT: 모든 사용자
+-- SELECT: authenticated users만 (migrations/20261203_storage_media_select_policy.sql)
+--   public 버킷이라 파일 URL 접근에는 필요 없지만, Storage API의 remove()가
+--   SELECT 권한을 요구한다. 없으면 에러 없이 파일이 지워지지 않는다
 -- DELETE: authenticated users만

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { toast } from "sonner";
 import { Button, Card, ConfirmModal } from "@noopdaa/ui";
 import { formatFileSize } from "@/lib/utils";
+import { optimizeImage } from "@/lib/image";
 import type { Media } from "@/lib/types";
 import { ImSpinner8 } from "react-icons/im";
 import { uploadMedia, deleteMedia } from "./actions";
@@ -21,13 +22,18 @@ export function MediaClient({ initialMedia }: MediaClientProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    const formData = new FormData();
-    Array.from(files).forEach((file) => formData.append("files", file));
+    // input 값을 비우면 FileList도 비워지므로 배열로 복사해 둔다
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
 
     startUploadTransition(async () => {
+      // 업로드 전 축소 + WebP 변환. 변환에 실패한 파일은 원본을 보내 서버 검증에 맡긴다
+      const optimized = await Promise.all(
+        files.map((file) => optimizeImage(file).catch(() => file))
+      );
+      const formData = new FormData();
+      optimized.forEach((file) => formData.append("files", file));
+
       const result = await uploadMedia(formData);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";

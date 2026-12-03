@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { getImageExtension, optimizeImage } from "@/lib/image";
 
 interface UploadResult {
   url: string;
@@ -20,67 +21,6 @@ interface UseImageUploadOptions {
 
 const DEFAULT_MAX_WIDTH = 1920;
 const DEFAULT_MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
-/**
- * 이미지를 Canvas API를 사용하여 리사이징합니다.
- */
-async function resizeImage(file: File, maxWidth: number): Promise<File> {
-  return new Promise((resolve, reject) => {
-    // 이미지가 아니면 원본 반환
-    if (!file.type.startsWith("image/")) {
-      resolve(file);
-      return;
-    }
-
-    const img = new Image();
-    img.onload = () => {
-      // 이미지가 maxWidth보다 작으면 원본 반환
-      if (img.width <= maxWidth) {
-        URL.revokeObjectURL(img.src);
-        resolve(file);
-        return;
-      }
-
-      const canvas = document.createElement("canvas");
-      const ratio = maxWidth / img.width;
-      canvas.width = maxWidth;
-      canvas.height = Math.round(img.height * ratio);
-
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(img.src);
-        resolve(file);
-        return;
-      }
-
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(img.src);
-
-      canvas.toBlob(
-        (blob) => {
-          if (blob) {
-            const resizedFile = new File([blob], file.name, {
-              type: file.type,
-              lastModified: Date.now(),
-            });
-            resolve(resizedFile);
-          } else {
-            resolve(file);
-          }
-        },
-        file.type,
-        0.9
-      );
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(img.src);
-      reject(new Error("이미지를 로드할 수 없습니다."));
-    };
-
-    img.src = URL.createObjectURL(file);
-  });
-}
 
 export function useImageUpload(options?: UseImageUploadOptions) {
   const [isUploading, setIsUploading] = useState(false);
@@ -109,11 +49,12 @@ export function useImageUpload(options?: UseImageUploadOptions) {
     try {
       const supabase = createClient();
 
-      // 이미지 리사이징
-      const resizedFile = await resizeImage(file, maxWidth);
+      // 축소 + WebP 변환 (변환 이득이 없으면 원본이 그대로 온다)
+      const resizedFile = await optimizeImage(file, { maxWidth });
 
       // 파일명 생성 (기존 미디어 관리와 동일한 패턴)
-      const fileExt = file.name.split(".").pop();
+      // 확장자는 변환된 파일의 타입 기준 — 원본 이름에서 따면 내용과 어긋난다
+      const fileExt = getImageExtension(resizedFile);
       const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`;
       const filePath = `uploads/${fileName}`;
 
@@ -133,7 +74,7 @@ export function useImageUpload(options?: UseImageUploadOptions) {
 
       // media 테이블에 메타데이터 저장
       const { error: dbError } = await supabase.from("media").insert({
-        filename: file.name,
+        filename: resizedFile.name,
         url: publicUrl,
         type: resizedFile.type,
         size: resizedFile.size,

@@ -34,6 +34,16 @@ export function MarkdownEditor({
     valueRef.current = value;
   });
 
+  // ref를 즉시 갱신한 뒤 부모에 알린다. 렌더를 기다리면 여러 장을 연달아 올릴 때
+  // 다음 파일이 이전 파일의 교체 결과가 반영되기 전 값으로 덮어써서 "업로드 중" 표시가 남는다
+  const applyChange = useCallback(
+    (next: string) => {
+      valueRef.current = next;
+      onChange(next);
+    },
+    [onChange]
+  );
+
   const { uploadImage } = useImageUpload({
     onUploadStart: () => setUploadingCount((c) => c + 1),
     onUploadComplete: () => setUploadingCount((c) => c - 1),
@@ -50,13 +60,13 @@ export function MarkdownEditor({
 
       // 현재 커서 위치에 플레이스홀더 삽입
       const newValue = valueRef.current + "\n" + placeholder;
-      onChange(newValue);
+      applyChange(newValue);
 
       const result = await uploadImage(file);
 
       // 플레이스홀더를 실제 이미지로 교체
       if (result) {
-        onChange(
+        applyChange(
           valueRef.current.replace(
             placeholder,
             `![${file.name}](${result.url})`
@@ -64,7 +74,7 @@ export function MarkdownEditor({
         );
       } else {
         // 실패 시 플레이스홀더 제거
-        onChange(
+        applyChange(
           valueRef.current
             .replace(placeholder + "\n", "")
             .replace("\n" + placeholder, "")
@@ -72,7 +82,7 @@ export function MarkdownEditor({
         );
       }
     },
-    [uploadImage, onChange]
+    [uploadImage, applyChange]
   );
 
   // 여러 파일 처리
@@ -133,9 +143,9 @@ export function MarkdownEditor({
   const handleMediaLibrarySelect = useCallback(
     (url: string, filename: string) => {
       const imageMarkdown = `![${filename}](${url})`;
-      onChange(valueRef.current + "\n" + imageMarkdown);
+      applyChange(valueRef.current + "\n" + imageMarkdown);
     },
-    [onChange]
+    [applyChange]
   );
 
   // 기본 이미지 커맨드를 파일 업로드 커맨드로 교체

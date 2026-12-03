@@ -91,7 +91,27 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
   }
 
   const filePath = `uploads/${item.url.split("/").pop()}`;
-  await supabase.storage.from("media").remove([filePath]);
+  const { data: removed, error: removeError } = await supabase.storage
+    .from("media")
+    .remove([filePath]);
+
+  if (removeError) {
+    return { ok: false, error: "스토리지 파일 삭제에 실패했습니다." };
+  }
+
+  // remove()는 "권한이 없어 못 지움"과 "파일이 이미 없음" 둘 다 에러 없이 빈 배열을 돌려준다.
+  // 전자를 넘기면 DB 레코드만 사라지고 파일이 남고, 후자를 막으면 레코드를 영영 지울 수 없다.
+  // public 버킷이라 URL로 파일이 실제로 남아 있는지 확인해 구분한다
+  if (!removed || removed.length === 0) {
+    const stillExists = await fetch(item.url, { method: "HEAD", cache: "no-store" })
+      .then((res) => res.ok)
+      .catch(() => true);
+
+    if (stillExists) {
+      return { ok: false, error: "스토리지 파일 삭제에 실패했습니다." };
+    }
+  }
+
   const { error } = await supabase.from("media").delete().eq("id", id);
 
   if (error) {
