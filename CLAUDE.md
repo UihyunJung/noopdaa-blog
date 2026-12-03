@@ -92,6 +92,12 @@ packages/
 - `(dashboard)`는 route group이라 URL에 포함되지 않는다. 미디어 화면은 `/media`이지 `/dashboard/media`가 아니다 (`/dashboard`는 대시보드 홈 하나뿐)
 - 서버 액션의 `revalidatePath()`에는 폴더 경로가 아니라 실제 URL을 적는다 (예: `revalidatePath("/media")`)
 
+**admin 목록 화면 (페이지 나누기·일괄 삭제):**
+- 포스트·미디어·댓글 목록은 `?page=` 쿼리로 페이지를 나눈다 (미디어 24, 댓글 20). 번호 UI는 `Pagination` - `@/components/Pagination`, 쿼리 값 정리는 같은 파일의 `parsePage()`
+- 마지막 페이지의 항목을 모두 지우면 빈 페이지가 남으므로, `page`가 범위를 넘으면 서버 컴포넌트에서 마지막 페이지로 `redirect()`한다
+- 미디어·댓글은 체크박스로 여러 개를 골라 지울 수 있다 (`deleteMediaBulk`, `deleteComments`, 한 번에 최대 100개). 선택 상태는 현재 목록에 있는 항목만 유효하게 계산한다
+- 글 편집기의 미디어 선택 창(`MediaLibraryModal`)은 전체 목록을 받아 검색하되 30장씩 "더 보기"로 그린다
+
 **admin 인증 흐름:**
 - `proxy.ts`가 모든 요청에서 세션 체크 (Next.js 16에서 middleware → proxy로 명칭 변경)
 - 미인증 → `/login` 리다이렉트, 인증 완료 시 `/login` → `/dashboard` 리다이렉트

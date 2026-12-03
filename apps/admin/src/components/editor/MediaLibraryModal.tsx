@@ -19,6 +19,8 @@ interface MediaLibraryModalProps {
   media: Media[];
 }
 
+const PAGE_SIZE = 30;
+
 export function MediaLibraryModal({
   isOpen,
   onClose,
@@ -26,10 +28,14 @@ export function MediaLibraryModal({
   media,
 }: MediaLibraryModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  // 한 번에 그리는 개수. 미디어가 많아도 창을 열 때 이미지를 전부 불러오지 않게 한다
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const filteredMedia = media.filter((item) =>
     item.filename.toLowerCase().includes(searchQuery.toLowerCase())
   );
+  const visibleMedia = filteredMedia.slice(0, visibleCount);
+  const remaining = filteredMedia.length - visibleMedia.length;
 
   const handleSelect = (item: Media) => {
     onSelect(item.url, item.filename);
@@ -66,7 +72,10 @@ export function MediaLibraryModal({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setVisibleCount(PAGE_SIZE);
+            }}
             placeholder="파일명으로 검색..."
             className="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
           />
@@ -80,7 +89,7 @@ export function MediaLibraryModal({
             </div>
           ) : (
             <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-              {filteredMedia.map((item) => (
+              {visibleMedia.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => handleSelect(item)}
@@ -101,6 +110,17 @@ export function MediaLibraryModal({
                   </div>
                 </button>
               ))}
+            </div>
+          )}
+          {remaining > 0 && (
+            <div className="mt-6 flex justify-center">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              >
+                더 보기 ({remaining}개 남음)
+              </Button>
             </div>
           )}
         </div>

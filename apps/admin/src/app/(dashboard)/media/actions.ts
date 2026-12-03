@@ -73,12 +73,13 @@ export async function uploadMedia(
   return { ok: true, data: { uploaded, failed } };
 }
 
-export async function deleteMedia(id: string): Promise<ActionResult> {
-  const auth = await requireAuthAction();
-  if (!auth.ok) return auth;
+type ServerClient = Awaited<ReturnType<typeof createServerClient>>;
 
-  const supabase = await createServerClient();
-
+/** 미디어 한 건의 스토리지 파일과 DB 레코드를 지운다. 실패하면 에러 메시지를 돌려준다 */
+async function removeMediaItem(
+  supabase: ServerClient,
+  id: string
+): Promise<string | null> {
   // 클라이언트가 보낸 url 대신 DB 레코드 기준으로 storage 경로 결정
   const { data: item } = await supabase
     .from("media")
@@ -87,7 +88,7 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
     .maybeSingle();
 
   if (!item) {
-    return { ok: false, error: "미디어를 찾을 수 없습니다." };
+    return "미디어를 찾을 수 없습니다.";
   }
 
   const filePath = `uploads/${item.url.split("/").pop()}`;
@@ -96,7 +97,7 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
     .remove([filePath]);
 
   if (removeError) {
-    return { ok: false, error: "스토리지 파일 삭제에 실패했습니다." };
+    return "스토리지 파일 삭제에 실패했습니다.";
   }
 
   // remove()는 "권한이 없어 못 지움"과 "파일이 이미 없음" 둘 다 에러 없이 빈 배열을 돌려준다.
@@ -108,16 +109,61 @@ export async function deleteMedia(id: string): Promise<ActionResult> {
       .catch(() => true);
 
     if (stillExists) {
-      return { ok: false, error: "스토리지 파일 삭제에 실패했습니다." };
+      return "스토리지 파일 삭제에 실패했습니다.";
     }
   }
 
   const { error } = await supabase.from("media").delete().eq("id", id);
 
+  return error ? "미디어 삭제에 실패했습니다." : null;
+}
+
+export async function deleteMedia(id: string): Promise<ActionResult> {
+  const auth = await requireAuthAction();
+  if (!auth.ok) return auth;
+
+  const supabase = await createServerClient();
+  const error = await removeMediaItem(supabase, id);
+
   if (error) {
-    return { ok: false, error: "미디어 삭제에 실패했습니다." };
+    return { ok: false, error };
   }
 
   revalidatePath("/media");
   return { ok: true };
+}
+
+// 한 번에 지울 수 있는 최대 개수 (한 페이지 분량보다 넉넉하게)
+const MAX_BULK_DELETE = 100;
+
+/** 선택한 미디어를 한꺼번에 지운다. 일부가 실패해도 나머지는 계속 지운다 */
+export async function deleteMediaBulk(
+  ids: string[]
+): Promise<ActionResult<{ deleted: number; failed: number }>> {
+  const auth = await requireAuthAction();
+  if (!auth.ok) return auth;
+
+  const uniqueIds = [...new Set(ids)].filter((id) => typeof id === "string" && id);
+  if (uniqueIds.length === 0) {
+    return { ok: false, error: "삭제할 미디어를 선택해주세요." };
+  }
+  if (uniqueIds.length > MAX_BULK_DELETE) {
+    return { ok: false, error: `한 번에 ${MAX_BULK_DELETE}개까지 삭제할 수 있습니다.` };
+  }
+
+  const supabase = await createServerClient();
+  let deleted = 0;
+  let failed = 0;
+
+  for (const id of uniqueIds) {
+    const error = await removeMediaItem(supabase, id);
+    if (error) {
+      failed++;
+    } else {
+      deleted++;
+    }
+  }
+
+  revalidatePath("/media");
+  return { ok: true, data: { deleted, failed } };
 }
