@@ -101,6 +101,7 @@ packages/
 **admin 인증 흐름:**
 - `proxy.ts`가 모든 요청에서 세션 체크 (Next.js 16에서 middleware → proxy로 명칭 변경)
 - 미인증 → `/login` 리다이렉트, 인증 완료 시 `/login` → `/dashboard` 리다이렉트
+- 예외: `/api/auto-post*`는 matcher에서 빠져 있고 전용 토큰으로 인증한다 (아래 "자동 포스팅 API" 참고)
 - 라우트 그룹: `(auth)` = 공개, `(dashboard)` = 보호
 
 **마크다운:**
@@ -145,6 +146,18 @@ packages/
 - 미디어 삭제(`media/actions.ts`)는 스토리지 `remove()` 결과를 확인한다. 권한이 없어도 에러 없이 빈 배열이 오므로, 빈 배열이면 공개 URL에 HEAD 요청을 보내 파일이 남아 있는지로 "삭제 실패"와 "이미 없음"을 구분한다. `storage.objects`에 SELECT 정책이 없으면 `remove()`가 조용히 아무것도 지우지 않는다
 - AI 생성 썸네일(`api/generate-thumbnail`)은 Groq로 프롬프트를 만들고 Cloudflare Workers AI(`flux-2-klein-4b`, 1344x768)로 그린다. 무료 플랜 한도는 계정 전체 하루 10,000 Neurons(장당 약 100)이고 넘으면 과금 없이 실패한다. 결과가 거의 무압축 JPEG(약 700KB)라 업로드 전에 `optimizeImage(..., { reencode: true })`로 다시 압축한다. 외부 모델은 예고 후 종료되므로(2026-08 Groq Llama 3.1 종료로 기능이 멈춘 적 있음) 실패 시 서버 로그의 API 응답부터 확인한다
 - 아바타·사이트 이미지(대문·OG)는 교체 시 기존 파일을 지워 용량이 쌓이지 않으므로 변환하지 않는다
+- 브라우저를 거치지 않는 경로(자동 포스팅)는 canvas가 없어 `compressImage(buffer, format)` - `@/lib/server-image`(sharp)를 쓴다. 규칙은 같다 (썸네일 JPEG, 본문 WebP). Cloudflare 호출은 `generateImage(prompt, kind)` - `@/lib/ai-image`로 admin 버튼과 자동 포스팅이 함께 쓴다
+
+**자동 포스팅 API (admin):**
+- 주간 클라우드 예약 작업(Claude Code routine)이 그 주의 이슈를 조사해 글을 쓰고 이 API로 **초안**을 등록한다. 발행은 사람이 admin에서 검토한 뒤 한다
+- `GET /api/auto-post` (카테고리·최근 글 제목), `POST /api/auto-post` (초안 등록), `POST /api/auto-post/images` (AI 이미지 생성 → 압축 → 업로드 → URL)
+- 쿠키 세션이 아니라 `AUTO_POST_SECRET` 토큰(`Authorization: Bearer`)으로 인증한다. `verifyAutoPostRequest()` - `@/lib/auto-post-auth`. 미설정 시 항상 거부 (fail-closed)
+- `proxy.ts`의 matcher가 `api/auto-post`만 세션 검사에서 뺀다. 이 경로 아래에 라우트를 추가하면 **토큰 검증을 직접 넣지 않는 한 누구나 호출할 수 있다**
+- 쓰기는 `createServiceClient()` - `@/lib/supabase/service`(service role 키, RLS 우회)로 한다. 이 클라이언트는 `api/auto-post` 밖에서 쓰지 않는다
+- `status`는 서버가 항상 `draft`로 넣는다. 요청 값으로 발행할 수 있게 바꾸지 말 것 (토큰이 새도 공개 글이 생기지 않게 하는 장치)
+- 썸네일·본문 이미지는 자체 `media` 버킷 URL만 받는다 (외부 이미지는 400). 저작권·링크 깨짐 방지
+- 글쓴이는 `AUTO_POST_AUTHOR_ID`. PostEditor가 본인 글만 수정하게 막고 있어서, 관리자 본인의 `auth.users.id`여야 admin에서 편집할 수 있다
+- 토큰을 바꿀 때는 Vercel(admin)과 예약 작업 클라우드 환경의 Network secret 두 곳을 함께 바꾼다
 
 **React Compiler:**
 - `reactCompiler: true` 활성화됨 (blog, admin 양쪽 `next.config.ts`)
@@ -225,6 +238,9 @@ packages/
 - `GEMINI_API_KEY` (AI slug 생성, 서버 전용)
 - `GROQ_API_KEY` (커버 이미지 프롬프트 생성, 요약·메타 설명 AI 생성, 서버 전용)
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (커버 이미지 생성 - Workers AI, 서버 전용)
+- `AUTO_POST_SECRET` (자동 포스팅 API 토큰, 서버 전용)
+- `AUTO_POST_AUTHOR_ID` (자동 포스팅 초안의 글쓴이 `auth.users.id`, 서버 전용)
+- `SUPABASE_SERVICE_ROLE_KEY` (자동 포스팅 API의 DB·스토리지 쓰기, 서버 전용. RLS를 우회하므로 다른 용도로 쓰지 않는다)
 
 **blog 전용:**
 - `RESEND_API_KEY` (이메일 알림)
