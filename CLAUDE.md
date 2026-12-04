@@ -158,6 +158,7 @@ packages/
 - 썸네일·본문 이미지는 자체 `media` 버킷 URL만 받는다 (외부 이미지는 400). 저작권·링크 깨짐 방지
 - 글쓴이는 `AUTO_POST_AUTHOR_ID`. PostEditor가 본인 글만 수정하게 막고 있어서, 관리자 본인의 `auth.users.id`여야 admin에서 편집할 수 있다
 - 토큰을 바꿀 때는 Vercel(admin)과 예약 작업 클라우드 환경의 Network secret 두 곳을 함께 바꾼다
+- 예약 작업이 따르는 절차와 글쓰기 규칙(주제 선정, 사실 확인, 기계가 쓴 티를 줄이는 문체 규칙, 이미지 프롬프트)은 `docs/auto-post/weekly-post.md`에 있다. 글의 품질을 고치려면 이 문서를 고치고 main에 push한다
 
 **React Compiler:**
 - `reactCompiler: true` 활성화됨 (blog, admin 양쪽 `next.config.ts`)
