@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@/lib/supabase/server";
+import { generateImage } from "@/lib/ai-image";
 
 // Groq API로 프롬프트 생성 (무료)
 async function generatePromptFromContent(content: string): Promise<string> {
@@ -50,57 +51,6 @@ ${content.slice(0, 2000)}`,
   }
 
   return text;
-}
-
-// Cloudflare Workers AI로 이미지 생성 (무료 플랜: 하루 10,000 Neurons, 초과 시 과금 없이 실패)
-// flux-2-klein-4b는 가로형 크기를 지정할 수 있고 로고가 붙지 않는다. 1344x768 한 장에 약 100 Neurons
-const IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-const IMAGE_WIDTH = 1344;
-const IMAGE_HEIGHT = 768;
-
-async function generateImage(prompt: string): Promise<Buffer> {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN;
-
-  if (!accountId || !apiToken) {
-    throw new Error("CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN이 설정되지 않았습니다.");
-  }
-
-  // 이 모델은 JSON이 아니라 multipart 본문만 받는다
-  const form = new FormData();
-  form.append("prompt", `Blog thumbnail, professional clean design, no text: ${prompt}`);
-  form.append("width", String(IMAGE_WIDTH));
-  form.append("height", String(IMAGE_HEIGHT));
-
-  const response = await fetch(
-    `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${IMAGE_MODEL}`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiToken}` },
-      body: form,
-    }
-  );
-
-  if (!response.ok) {
-    console.error("Cloudflare AI error:", response.status, await response.text());
-    // 429: 하루 무료 한도 소진 또는 요청 과다
-    throw new Error(
-      response.status === 429
-        ? "오늘의 이미지 생성 한도를 모두 사용했습니다. 내일 다시 시도해주세요."
-        : "이미지 생성에 실패했습니다."
-    );
-  }
-
-  const data = await response.json();
-  const image = data.result?.image;
-
-  if (typeof image !== "string" || !image) {
-    console.error("Cloudflare AI error: 응답에 이미지가 없습니다.", data.errors);
-    throw new Error("이미지 생성에 실패했습니다.");
-  }
-
-  // base64 JPEG
-  return Buffer.from(image, "base64");
 }
 
 export async function POST(request: NextRequest) {
