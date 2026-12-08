@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
-import { createServerClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { PostRow } from "@/components/PostRow";
 import { FeaturedPosts, type FeaturedPost } from "@/components/FeaturedPosts";
 import type { Category, PostWithCategory, SiteSettings } from "@/lib/types";
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const supabase = await createServerClient();
+  const supabase = createPublicClient();
 
   const [{ data: posts }, { data: settings }, { data: categories }] = await Promise.all([
     supabase
@@ -139,7 +139,7 @@ export default async function HomePage() {
           <>
             <div className="border-b border-line">
               {posts.map((post) => (
-                <PostRow key={post.id} post={post} />
+                <PostRow key={post.id} post={post} liveViews />
               ))}
             </div>
 

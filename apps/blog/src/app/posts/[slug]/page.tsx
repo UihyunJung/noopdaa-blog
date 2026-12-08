@@ -6,14 +6,14 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { makeExcerpt, stripMarkdown } from "@noopdaa/ui";
-import { createServerClient } from "@/lib/supabase/server";
-import { createBuildClient } from "@/lib/supabase/build";
-import { formatDateDot, formatViews } from "@/lib/format";
+import { createPublicClient } from "@/lib/supabase/public";
+import { formatDateDot } from "@/lib/format";
 import { PostNavigation } from "./PostNavigation";
 import { Comments } from "./Comments";
 import { ShareButtons } from "./ShareButtons";
 import { TableOfContents } from "./TableOfContents";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
+import { ViewCount } from "@/components/ViewCount";
 
 const PostContent = nextDynamic(() => import("./PostContent").then((mod) => mod.PostContent), {
   loading: () => (
@@ -35,7 +35,7 @@ export async function generateMetadata({
   params,
 }: PostPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const supabase = await createServerClient();
+  const supabase = createPublicClient();
 
   const { data: post } = await supabase
     .from("posts")
@@ -80,7 +80,7 @@ export async function generateMetadata({
 }
 
 export async function generateStaticParams() {
-  const supabase = createBuildClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("posts")
     .select("slug")
@@ -92,7 +92,7 @@ export async function generateStaticParams() {
 
 export default async function PostPage({ params }: PostPageProps) {
   const { slug } = await params;
-  const supabase = await createServerClient();
+  const supabase = createPublicClient();
 
   const { data: post } = await supabase
     .from("posts")
@@ -180,7 +180,8 @@ export default async function PostPage({ params }: PostPageProps) {
             <span className="h-[3px] w-[3px] rounded-full bg-ink-3" />
             <span className="inline-flex items-center gap-1.5">
               <HiOutlineEye className="h-3.5 w-3.5" />
-              {formatViews(post.view_count)}
+              {/* 본문은 ISR 저장본이라 조회수만 브라우저에서 최신 값으로 바꿔 그린다 */}
+              <ViewCount postId={post.id} initial={post.view_count} />
             </span>
           </div>
           {tags.length > 0 && (

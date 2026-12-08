@@ -3,13 +3,17 @@ import { stripMarkdown } from "@noopdaa/ui";
 import type { PostWithCategory } from "@/lib/types";
 import { formatDateDot, formatViews } from "@/lib/format";
 import { Thumbnail } from "./Thumbnail";
+import { ViewCount } from "./ViewCount";
 
 interface PostRowProps {
   post: PostWithCategory;
+  /** ISR로 저장되는 화면(홈)에서 켠다. 조회수를 브라우저에서 최신 값으로 바꿔 그린다.
+   *  요청마다 렌더링되는 /posts 목록은 서버 값이 이미 최신이라 끈 채로 둔다 */
+  liveViews?: boolean;
 }
 
 // 포스트 목록 한 줄 — 데스크톱: 날짜 | 카테고리·제목·발췌·조회수 | 썸네일, 모바일: 메타·제목 | 작은 썸네일
-export function PostRow({ post }: PostRowProps) {
+export function PostRow({ post, liveViews = false }: PostRowProps) {
   if (!post.slug) return null;
 
   const href = `/posts/${post.slug}`;
@@ -53,7 +57,13 @@ export function PostRow({ post }: PostRowProps) {
           </p>
         )}
 
-        <span className="text-xs text-ink-3">{formatViews(post.view_count)}</span>
+        <span className="text-xs text-ink-3">
+          {liveViews ? (
+            <ViewCount postId={post.id} initial={post.view_count} />
+          ) : (
+            formatViews(post.view_count)
+          )}
+        </span>
       </div>
 
       <Link href={href} aria-label={post.title} className="block">

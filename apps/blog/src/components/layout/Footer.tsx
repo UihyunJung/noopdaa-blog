@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { createServerClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { HiOutlineRss } from "react-icons/hi2";
 
 async function getSiteName(): Promise<string> {
-  const supabase = await createServerClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("site_settings")
     .select("site_name")

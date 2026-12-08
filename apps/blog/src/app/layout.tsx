@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "sonner";
-import { createServerClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { PageViewTracker } from "@/components/analytics/PageViewTracker";
@@ -11,7 +11,7 @@ import { pretendard, hahmlet, firaCode } from "./fonts";
 import "./globals.css";
 
 async function getSiteSettings(): Promise<SiteSettings | null> {
-  const supabase = await createServerClient();
+  const supabase = createPublicClient();
   const { data } = await supabase
     .from("site_settings")
     .select("site_name, site_description, og_image_url")
