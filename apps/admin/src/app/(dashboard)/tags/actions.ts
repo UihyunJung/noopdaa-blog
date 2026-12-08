@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "@/lib/supabase/server";
 import { requireAuthAction, type ActionResult } from "@/lib/auth-actions";
+import { revalidateBlog } from "@/lib/blog-revalidate";
 import { generateSlug } from "@/lib/utils";
 
 export async function createTag(name: string): Promise<ActionResult> {
@@ -48,6 +49,7 @@ export async function updateTag(id: string, name: string): Promise<ActionResult>
   }
 
   revalidatePath("/tags");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -63,5 +65,6 @@ export async function deleteTag(id: string): Promise<ActionResult> {
   }
 
   revalidatePath("/tags");
+  await revalidateBlog();
   return { ok: true };
 }

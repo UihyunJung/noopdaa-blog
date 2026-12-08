@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, Input, Card, makeExcerpt } from "@noopdaa/ui";
 import { createClient } from "@/lib/supabase/client";
+import { revalidateBlogAction } from "./actions";
 import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
 import { TagInput } from "@/components/editor/TagInput";
 import { ThumbnailPicker, type ThumbnailData } from "@/components/editor/ThumbnailPicker";
@@ -329,6 +330,13 @@ export function PostEditor({
           }))
         );
       }
+    }
+
+    // blog는 저장본으로 응답하므로 저장 직후 비워야 변경이 바로 보인다.
+    // 초안 저장도 보낸다 — 발행 글을 초안으로 내린 경우를 따로 가리지 않기 위해
+    const revalidated = await revalidateBlogAction();
+    if (!revalidated.ok) {
+      toast.warning("저장됐지만 블로그 반영이 몇 분 늦을 수 있습니다.");
     }
 
     router.push("/posts");

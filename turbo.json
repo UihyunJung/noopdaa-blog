@@ -23,7 +23,9 @@
         "CLOUDFLARE_API_TOKEN",
         "AUTO_POST_SECRET",
         "AUTO_POST_AUTHOR_ID",
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "SUPABASE_SERVICE_ROLE_KEY",
+        "REVALIDATE_SECRET",
+        "BLOG_URL"
       ]
     },
     "lint": {

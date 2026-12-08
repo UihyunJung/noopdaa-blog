@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button, ConfirmModal } from "@noopdaa/ui";
 import { createClient } from "@/lib/supabase/client";
+import { revalidateBlogAction } from "./actions";
 import type { Post } from "@/lib/types";
 
 interface PostsTableProps {
@@ -27,6 +28,11 @@ export function PostsTable({ posts }: PostsTableProps) {
         return;
       }
       toast.success("포스트가 삭제되었습니다.");
+      // 삭제한 글이 blog 저장본에 남지 않도록 바로 비운다
+      const revalidated = await revalidateBlogAction();
+      if (!revalidated.ok) {
+        toast.warning("블로그 반영이 몇 분 늦을 수 있습니다.");
+      }
       router.refresh();
     } finally {
       setDeletingId(null);

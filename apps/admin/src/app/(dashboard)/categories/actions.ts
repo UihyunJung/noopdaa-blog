@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "@/lib/supabase/server";
 import { requireAuthAction, type ActionResult } from "@/lib/auth-actions";
+import { revalidateBlog } from "@/lib/blog-revalidate";
 import { generateSlug } from "@/lib/utils";
 
 interface CategoryInput {
@@ -34,6 +35,7 @@ export async function createCategory(
   }
 
   revalidatePath("/categories");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -64,6 +66,7 @@ export async function updateCategory(
   }
 
   revalidatePath("/categories");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -79,5 +82,6 @@ export async function deleteCategory(id: string): Promise<ActionResult> {
   }
 
   revalidatePath("/categories");
+  await revalidateBlog();
   return { ok: true };
 }

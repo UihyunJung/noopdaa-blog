@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerClient } from "@/lib/supabase/server";
 import { requireAuthAction, type ActionResult } from "@/lib/auth-actions";
+import { revalidateBlog } from "@/lib/blog-revalidate";
 import type { TablesUpdate } from "@/lib/types";
 
 type ImageType = "hero" | "og";
@@ -50,6 +51,7 @@ export async function updateSiteInfo(input: SiteInfoInput): Promise<ActionResult
 
   revalidatePath("/settings");
   revalidatePath("/", "layout");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -106,6 +108,7 @@ export async function uploadSiteImage(
 
   revalidatePath("/settings");
   revalidatePath("/", "layout");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -143,6 +146,7 @@ export async function removeSiteImage(type: ImageType): Promise<ActionResult> {
 
   revalidatePath("/settings");
   revalidatePath("/", "layout");
+  await revalidateBlog();
   return { ok: true };
 }
 
@@ -170,5 +174,6 @@ export async function updateHeroPosts(postIds: string[]): Promise<ActionResult> 
 
   revalidatePath("/settings");
   revalidatePath("/", "layout");
+  await revalidateBlog();
   return { ok: true };
 }
