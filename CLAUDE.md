@@ -62,8 +62,8 @@ packages/
 
 **Supabase 클라이언트 사용:**
 - 브라우저: `createClient()` - `@/lib/supabase/client` (blog에서는 `/login`의 로그인·로그아웃에만 사용)
-- 서버: `createServerClient()` - `@/lib/supabase/server`
-- 빌드: `createBuildClient()` - `@/lib/supabase/build` (generateStaticParams 등 빌드 컨텍스트 전용)
+- 서버(세션 필요): `createServerClient()` - `@/lib/supabase/server`. 쿠키를 읽는다. blog에서는 API 라우트와 `/posts` 목록에서만 쓴다
+- 공개 데이터 (blog): `createPublicClient()` - `@/lib/supabase/public`. 쿠키를 읽지 않는다. **ISR로 저장되는 곳(layout, 홈, 글 상세, Footer, sitemap, RSS)은 반드시 이것을 쓴다.** `createServerClient()`를 한 곳이라도 쓰면 `cookies()` 때문에 페이지가 요청마다 렌더링되고 `revalidate` 설정이 조용히 무시된다 (2026-12까지 실제로 그랬다). 바꾼 뒤에는 `pnpm build`의 라우트 표에서 `/`와 `/posts/[slug]`에 Revalidate 값이 보이는지 확인한다
 - **blog 댓글**: `Comments.tsx`는 Supabase SDK를 직접 사용하지 않고 서버 API(`/api/auth/check`, `/api/comments`)를 통해 통신. ISR 환경에서 SDK 세션 순환 루프 방지를 위한 설계
 - 쿠키 기반 세션 관리, `NEXT_PUBLIC_COOKIE_DOMAIN`으로 서브도메인 간 세션 공유 가능. 값이 접속 중인 호스트와 맞지 않으면 브라우저가 세션 쿠키를 조용히 버리므로, 도메인이 다른 환경에서는 반드시 비워둔다
 
@@ -173,8 +173,25 @@ packages/
 **캐싱 전략:**
 - 블로그 홈: `revalidate = 3600` (1시간)
 - 포스트 목록: `force-dynamic` (검색/필터 지원)
-- 포스트 상세: `revalidate = 300` (5분 ISR, 조회수는 PageViewTracker로 비동기 처리)
+- 포스트 상세: `revalidate = 300` (5분 ISR)
+- sitemap·RSS: `revalidate = 3600`. sitemap은 주기를 명시하지 않으면 빌드 시점에 굳는다. RSS에는 `Cache-Control`을 직접 달지 않는다 (CDN이 따로 붙들어 즉시 갱신이 먹지 않는다)
 - admin 통계: `revalidate = 60` (1분)
+- 위 주기는 안전장치이고, 실제 반영은 **즉시 갱신**이 맡는다 (아래)
+
+**blog 즉시 갱신 (admin → blog):**
+- admin에서 blog에 보이는 데이터를 저장하면 `revalidateBlog()` - `@/lib/blog-revalidate`가 blog의 `POST /api/revalidate`를 호출해 저장본 전체(모든 페이지 + sitemap + RSS)를 비운다. 다음 요청에서 새로 만들어진다
+- 연결된 곳: 글 저장·삭제(`PostEditor`, `PostsTable`), 블로그 설정, 카테고리, 태그 수정·삭제. **blog에 보이는 데이터를 쓰는 경로를 admin에 새로 만들면 이 호출을 넣어야 한다.** 빠뜨리면 글 상세 최대 5분, 홈 최대 1시간 늦게 반영된다
+- 글 편집기처럼 브라우저에서 Supabase로 직접 쓰는 곳은 `revalidateBlogAction()` - `posts/actions.ts`(서버 액션)를 거친다. 토큰을 브라우저에 내보내지 않기 위해서다
+- `REVALIDATE_SECRET` 토큰(`Authorization: Bearer`)으로 인증하고, 미설정 시 거부한다 (fail-closed). blog와 admin에 같은 값을 넣는다
+- 갱신 실패는 저장을 실패시키지 않는다. 경고 토스트만 띄우고 시간 주기에 맡긴다
+- 한 글의 변경이 홈 목록·이웃 글의 이전/다음 링크·sitemap·RSS에 걸쳐 있어 경우를 나누지 않고 전체를 비운다. 글이 수백 개로 늘면 태그 단위로 바꾼다
+- 자동 포스팅 API는 초안만 만들므로 호출하지 않는다
+
+**조회수 표시 (blog):**
+- 홈과 글 상세는 저장본이라 본문에 박힌 조회수는 저장 시점 값에 멈춘다. `ViewCount` - `@/components/ViewCount`가 서버 값을 먼저 그리고 `/api/posts/views`에서 최신 값을 받아 바꿔 그린다
+- 클라이언트에서는 `fetchViewCount()` - `@/lib/views-client`를 쓴다. 같은 화면의 요청을 한 번으로 묶는다 (홈은 글 6개에 요청 1번)
+- `PostRow`는 `liveViews` prop을 준 곳(홈)에서만 실시간 값을 쓴다. `/posts` 목록은 요청마다 렌더링돼 서버 값이 이미 최신이다
+- 조회수처럼 계속 바뀌는 값을 ISR 페이지에 새로 넣을 때는 같은 방식으로 분리한다
 
 **Supabase keep-alive (blog):**
 - Supabase 무료 플랜은 7일간 활동이 없으면 프로젝트를 자동 일시정지한다. 정지되면 DB/Auth/Storage가 모두 멈춘다
@@ -209,7 +226,7 @@ packages/
 
 테이블: `posts`, `categories`, `tags`, `post_tags`, `comments`, `media`, `profiles`, `page_views`, `site_settings`
 
-- `posts`: status ENUM (`draft`/`published`), `slug` UNIQUE, `updated_at` DB 트리거로 자동 갱신 (클라이언트에서 수동 설정 불필요)
+- `posts`: status ENUM (`draft`/`published`), `slug` UNIQUE, `updated_at` DB 트리거로 자동 갱신 (클라이언트에서 수동 설정 불필요). 단, 조회수만 바뀐 UPDATE에서는 갱신하지 않는다. `updated_at`이 sitemap `lastmod`와 JSON-LD `dateModified`로 나가기 때문이다
 - `posts.view_count`: `page_views` INSERT 시 DB 트리거(`sync_post_view_count`)로 자동 +1 (RPC 직접 호출 금지)
 - `comments`: `is_approved` DB 기본값 false이나, blog에서 댓글 작성 시 `is_approved: true`로 삽입 (즉시 노출). `parent_id`로 대댓글 지원
 - `post_tags`: 다대다 관계 조인 테이블
@@ -242,6 +259,8 @@ packages/
 - `AUTO_POST_SECRET` (자동 포스팅 API 토큰, 서버 전용)
 - `AUTO_POST_AUTHOR_ID` (자동 포스팅 초안의 글쓴이 `auth.users.id`, 서버 전용)
 - `SUPABASE_SERVICE_ROLE_KEY` (자동 포스팅 API의 DB·스토리지 쓰기, 서버 전용. RLS를 우회하므로 다른 용도로 쓰지 않는다)
+- `BLOG_URL` (blog 주소, 즉시 갱신 호출 대상. 로컬 `http://localhost:3000`, 운영 `https://noopdaa.com`, 서버 전용)
+- `REVALIDATE_SECRET` (blog 즉시 갱신 토큰, blog와 같은 값, 서버 전용)
 
 **blog 전용:**
 - `RESEND_API_KEY` (이메일 알림)
@@ -249,6 +268,7 @@ packages/
 - `EMAIL_FROM`
 - `NEXT_PUBLIC_NAVER_SITE_VERIFICATION` (선택)
 - `CRON_SECRET` (Vercel Cron 인증, 서버 전용)
+- `REVALIDATE_SECRET` (즉시 갱신 API 토큰, admin과 같은 값, 서버 전용)
 
 ### 환경 변수 추가 시 필수 절차
 
