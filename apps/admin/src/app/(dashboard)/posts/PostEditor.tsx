@@ -252,7 +252,8 @@ export function PostEditor({
       author_id: user.id,
       status: submitStatus,
       meta_title: metaTitle || title,
-      meta_description: metaDescription || excerpt || makeExcerpt(content, 160),
+      // 직접 쓴 발췌에도 마크다운이 섞일 수 있어, 메타 설명으로 넘길 때는 기호를 걷어낸다
+      meta_description: metaDescription || makeExcerpt(excerpt || content, 160),
       published_at: submitStatus === "published" ? (post?.published_at || new Date().toISOString()) : null,
     };
 

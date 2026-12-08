@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
         status: "draft",
         published_at: null,
         meta_title: title,
-        meta_description: metaDescription || excerpt || makeExcerpt(content, 160),
+        meta_description: metaDescription || makeExcerpt(excerpt || content, 160),
       })
       .select("id, slug")
       .single();

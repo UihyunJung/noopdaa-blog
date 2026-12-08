@@ -5,7 +5,7 @@ import nextDynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { makeExcerpt } from "@noopdaa/ui";
+import { makeExcerpt, stripMarkdown } from "@noopdaa/ui";
 import { createServerClient } from "@/lib/supabase/server";
 import { createBuildClient } from "@/lib/supabase/build";
 import { formatDateDot, formatViews } from "@/lib/format";
@@ -46,8 +46,11 @@ export async function generateMetadata({
 
   if (!post || !post.slug) return { title: "포스트를 찾을 수 없습니다" };
 
-  // 발췌에 마크다운 원문이 남아 있을 수 있어 메타 설명에는 서식을 걷어낸 텍스트를 쓴다
-  const description = post.meta_description || makeExcerpt(post.excerpt || post.content, 160);
+  // 메타 설명·발췌 모두 마크다운 원문이 저장돼 있을 수 있어 (예전 글은 본문 앞부분을 그대로 복사해 넣었다)
+  // 어느 쪽을 쓰든 서식을 걷어낸 텍스트로 내보낸다. 직접 쓴 메타 설명은 길이를 자르지 않는다
+  const description = post.meta_description
+    ? stripMarkdown(post.meta_description)
+    : makeExcerpt(post.excerpt || post.content, 160);
 
   const title = post.meta_title || post.title;
   const image = post.og_image || post.thumbnail_url;
