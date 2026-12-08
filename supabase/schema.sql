@@ -181,9 +181,13 @@ BEGIN
 END;
 $$;
 
+-- 조회수만 바뀐 UPDATE(sync_post_view_count)에서는 갱신하지 않는다.
+-- updated_at이 sitemap lastmod·JSON-LD dateModified로 나가므로, 조회될 때마다 바뀌면 안 된다
 CREATE OR REPLACE TRIGGER update_posts_updated_at
   BEFORE UPDATE ON posts
-  FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+  FOR EACH ROW
+  WHEN ((to_jsonb(OLD) - 'view_count') IS DISTINCT FROM (to_jsonb(NEW) - 'view_count'))
+  EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
 -- 5. Post Tags (포스트-태그 연결)
