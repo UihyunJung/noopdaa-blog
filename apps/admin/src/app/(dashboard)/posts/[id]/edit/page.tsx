@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { createServerClient } from "@/lib/supabase/server";
 import { PostEditor } from "../../PostEditor";
+import { buildListHref } from "../../list-href";
 
 interface EditPostPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string; status?: string }>;
 }
 
-export default async function EditPostPage({ params }: EditPostPageProps) {
+export default async function EditPostPage({ params, searchParams }: EditPostPageProps) {
   const { id } = await params;
   const supabase = await createServerClient();
 
@@ -27,17 +29,13 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
   const selectedTagNames = (postTags?.map((pt) => (pt.tags as { name: string } | null)?.name).filter(Boolean) || []) as string[];
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-        포스트 수정
-      </h1>
-      <PostEditor
-        post={post}
-        categories={categories || []}
-        tags={tags || []}
-        selectedTagNames={selectedTagNames}
-        media={media || []}
-      />
-    </div>
+    <PostEditor
+      post={post}
+      categories={categories || []}
+      tags={tags || []}
+      selectedTagNames={selectedTagNames}
+      media={media || []}
+      listHref={buildListHref(await searchParams)}
+    />
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Button, Input, Card, makeExcerpt } from "@noopdaa/ui";
+import { Button, ConfirmModal, Input, Card, makeExcerpt } from "@noopdaa/ui";
 import { createClient } from "@/lib/supabase/client";
 import { revalidateBlogAction } from "./actions";
 import { MarkdownEditor } from "@/components/editor/MarkdownEditor";
@@ -21,6 +21,32 @@ interface PostEditorProps {
   selectedTagNames?: string[];
   /** 미디어 라이브러리 — server page가 prefetch하여 주입 */
   media: Media[];
+  /** 돌아갈 목록 주소 (들어올 때 보던 페이지·필터 유지) */
+  listHref: string;
+}
+
+/** 저장 대상 입력값을 한 문자열로 만든다. 처음 값과 비교해 변경 여부를 판단한다 */
+function snapshotOf(fields: {
+  title: string;
+  content: string;
+  excerpt: string;
+  slug: string;
+  categoryId: string;
+  tagNames: string[];
+  metaTitle: string;
+  metaDescription: string;
+  thumbnailData: ThumbnailData | null;
+}): string {
+  const { thumbnailData, ...rest } = fields;
+  return JSON.stringify({
+    ...rest,
+    // 새로 고른 파일·AI 생성 이미지는 아직 올라가지 않았으므로 항상 변경으로 본다
+    thumbnail: !thumbnailData
+      ? null
+      : thumbnailData.type === "url"
+        ? thumbnailData.value
+        : "(저장 전 이미지)",
+  });
 }
 
 export function PostEditor({
@@ -29,6 +55,7 @@ export function PostEditor({
   tags,
   selectedTagNames = [],
   media,
+  listHref,
 }: PostEditorProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -55,8 +82,42 @@ export function PostEditor({
     "excerpt" | "meta" | null
   >(null);
 
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+
   // 기존 태그 이름 목록 (자동완성용)
   const existingTagNames = tags.map((tag) => tag.name);
+
+  // 화면을 열었을 때의 값과 달라졌으면 저장하지 않은 변경이 있는 것이다.
+  // 저장에 성공하면 곧바로 목록으로 이동하므로 기준값을 다시 잡을 필요는 없다
+  const currentSnapshot = snapshotOf({
+    title,
+    content,
+    excerpt,
+    slug,
+    categoryId,
+    tagNames,
+    metaTitle,
+    metaDescription,
+    thumbnailData,
+  });
+  const [initialSnapshot] = useState(currentSnapshot);
+  const isDirty = currentSnapshot !== initialSnapshot;
+
+  // 새로고침·탭 닫기는 모달로 막을 수 없어 브라우저 기본 경고에 맡긴다
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
+  const handleBackToList = () => {
+    if (isDirty) {
+      setIsLeaveConfirmOpen(true);
+      return;
+    }
+    router.push(listHref);
+  };
 
   // AI를 사용하여 slug 제안
   const handleGenerateSlug = async () => {
@@ -339,11 +400,29 @@ export function PostEditor({
       toast.warning("저장됐지만 블로그 반영이 몇 분 늦을 수 있습니다.");
     }
 
-    router.push("/posts");
+    // 수정은 들어올 때 보던 목록 위치로, 새 글은 방금 쓴 글이 보이는 첫 페이지로 간다
+    router.push(post ? listHref : "/posts");
     router.refresh();
   };
 
   return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+          {post ? "포스트 수정" : "새 포스트"}
+        </h1>
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          onClick={handleBackToList}
+          disabled={isLoading}
+          className="shrink-0"
+        >
+          ← 목록
+        </Button>
+      </div>
+
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
         <Input
@@ -540,6 +619,15 @@ export function PostEditor({
           </div>
         </Card>
       </div>
+    </div>
+
+      <ConfirmModal
+        isOpen={isLeaveConfirmOpen}
+        onClose={() => setIsLeaveConfirmOpen(false)}
+        onConfirm={() => router.push(listHref)}
+        title="목록으로 돌아가기"
+        description="저장하지 않은 내용은 사라집니다. 목록으로 돌아가시겠습니까?"
+      />
     </div>
   );
 }

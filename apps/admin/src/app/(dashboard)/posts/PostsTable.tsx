@@ -11,9 +11,11 @@ import type { Post } from "@/lib/types";
 
 interface PostsTableProps {
   posts: (Post & { categories: { name: string } | null })[];
+  /** 목록의 현재 페이지·필터 쿼리 (예: "?page=2"). 편집 링크에 붙여 돌아올 위치를 넘긴다 */
+  listQuery: string;
 }
 
-export function PostsTable({ posts }: PostsTableProps) {
+export function PostsTable({ posts, listQuery }: PostsTableProps) {
   const router = useRouter();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmTarget, setConfirmTarget] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export function PostsTable({ posts }: PostsTableProps) {
           >
             <div className="mb-3 flex items-start justify-between gap-2">
               <Link
-                href={`/posts/${post.id}/edit`}
+                href={`/posts/${post.id}/edit${listQuery}`}
                 className="font-medium text-gray-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
               >
                 {post.title}
@@ -81,7 +83,7 @@ export function PostsTable({ posts }: PostsTableProps) {
               <span>{new Date(post.created_at).toLocaleDateString("ko-KR")}</span>
             </div>
             <div className="flex gap-2">
-              <Link href={`/posts/${post.id}/edit`} className="flex-1">
+              <Link href={`/posts/${post.id}/edit${listQuery}`} className="flex-1">
                 <Button variant="outline" size="sm" className="w-full">
                   수정
                 </Button>
@@ -130,7 +132,7 @@ export function PostsTable({ posts }: PostsTableProps) {
               <tr key={post.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                 <td className="whitespace-nowrap px-6 py-4">
                   <Link
-                    href={`/posts/${post.id}/edit`}
+                    href={`/posts/${post.id}/edit${listQuery}`}
                     className="font-medium text-gray-900 hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
                   >
                     {post.title}
@@ -158,7 +160,7 @@ export function PostsTable({ posts }: PostsTableProps) {
                 </td>
                 <td className="whitespace-nowrap px-6 py-4 text-right">
                   <div className="flex justify-end gap-2">
-                    <Link href={`/posts/${post.id}/edit`}>
+                    <Link href={`/posts/${post.id}/edit${listQuery}`}>
                       <Button variant="outline" size="sm">
                         수정
                       </Button>
