@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **모든 문서와 주석은 한국어로 작성한다**
 - 코드 내 주석, README, 커밋 메시지 설명 등 모두 한국어 사용
+- 예외: `apps/admin/AGENTS.md`는 `next dev`가 자동으로 만들고 지워도 다시 만드는 영어 파일이다. 손대지 않고 그대로 커밋해 둔다
 
 ## 프로젝트 개요
 
@@ -97,6 +98,8 @@ packages/
 - 마지막 페이지의 항목을 모두 지우면 빈 페이지가 남으므로, `page`가 범위를 넘으면 서버 컴포넌트에서 마지막 페이지로 `redirect()`한다
 - 미디어·댓글은 체크박스로 여러 개를 골라 지울 수 있다 (`deleteMediaBulk`, `deleteComments`, 한 번에 최대 100개). 선택 상태는 현재 목록에 있는 항목만 유효하게 계산한다
 - 글 편집기의 미디어 선택 창(`MediaLibraryModal`)은 전체 목록을 받아 검색하되 30장씩 "더 보기"로 그린다
+- 포스트 목록은 보던 위치(페이지·상태 필터)를 편집 화면 링크에 쿼리로 실어 보낸다 (`/posts/{id}/edit?page=2&status=draft`). `buildListQuery()`/`buildListHref()` - `posts/list-href.ts`. 편집 화면은 이 값으로 `PostEditor`의 `listHref`를 만들어 '← 목록' 버튼과 수정 저장 후 이동에 쓴다 (새 글 저장은 첫 페이지로). 목록에 필터를 추가하면 이 함수에도 넣어야 돌아올 때 유지된다
+- `PostEditor`는 화면을 열 때의 입력값과 비교해 변경 여부(`isDirty`)를 판단하고, 변경이 있으면 '← 목록'에서 확인 모달을, 새로고침·탭 닫기에서 브라우저 기본 경고를 띄운다. 저장 대상 입력란을 추가하면 `snapshotOf()`에도 넣는다. 브라우저 뒤로 가기와 사이드바 이동은 막지 않는다
 
 **admin 인증 흐름:**
 - `proxy.ts`가 모든 요청에서 세션 체크 (Next.js 16에서 middleware → proxy로 명칭 변경)
@@ -106,6 +109,7 @@ packages/
 
 **마크다운:**
 - 에디터 (admin): `@uiw/react-md-editor`, 이미지 업로드 시 최대 1920px 축소 + WebP 변환 (아래 "업로드 이미지 변환" 참고)
+- 에디터의 이미지 삽입(업로드 버튼·붙여넣기·드래그·미디어 라이브러리)은 본문 끝이 아니라 **커서 위치**에 넣는다. `MarkdownEditor`의 `insertAt()`을 쓰고, 본문 끝에 덧붙이는 코드를 새로 만들지 않는다. 툴바 커맨드에서는 `execute(state, api)`의 `state.selection.start`와 `api.textArea`로 위치를 잡는다
 - 렌더링 (blog): `react-markdown` + `remark-gfm` + `rehype-highlight`
 
 **Toast 알림:**
