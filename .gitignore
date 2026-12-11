@@ -43,3 +43,6 @@ coverage
 # Misc
 *.tsbuildinfo
 *.stackdump
+
+# 구현 계획서 (작업 중에만 쓰는 로컬 문서)
+docs/plans/
