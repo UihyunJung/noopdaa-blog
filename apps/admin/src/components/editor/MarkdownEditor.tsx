@@ -53,47 +53,108 @@ export function MarkdownEditor({
     },
   });
 
-  // 이미지 파일 처리 공통 함수
+  // 값을 바꾸면 textarea의 커서가 맨 끝으로 튀므로, 다시 그려진 뒤 원하는 자리로 돌려놓는다
+  const moveCaret = (
+    textarea: HTMLTextAreaElement,
+    position: number,
+    focus = false
+  ) => {
+    requestAnimationFrame(() => {
+      // 업로드가 끝났을 때 사용자가 다른 입력란에 있을 수 있어, 포커스는 요청한 경우에만 가져온다
+      if (focus) textarea.focus();
+      textarea.setSelectionRange(position, position);
+    });
+  };
+
+  // 본문의 position 자리에 text를 한 줄로 끼워 넣고, 끼워 넣은 내용의 끝 위치를 돌려준다
+  const insertAt = useCallback(
+    (textarea: HTMLTextAreaElement, position: number, text: string): number => {
+      const current = valueRef.current;
+      const at = Math.min(Math.max(position, 0), current.length);
+      const before = current.slice(0, at);
+      const after = current.slice(at);
+      // 줄 중간에 커서가 있으면 앞뒤로 줄을 나눠 이미지가 문장에 붙지 않게 한다
+      const inserted =
+        (before === "" || before.endsWith("\n") ? "" : "\n") +
+        text +
+        (after === "" || after.startsWith("\n") ? "" : "\n");
+      applyChange(before + inserted + after);
+      const end = at + inserted.length;
+      moveCaret(textarea, end, true);
+      return end;
+    },
+    [applyChange]
+  );
+
+  // 본문에서 search를 찾아 replacement로 바꾸고, 바꾼 내용의 끝 위치를 돌려준다 (없으면 -1).
+  // 업로드를 기다리는 동안 사용자가 글을 계속 쓸 수 있으므로 커서는 쓰던 자리에 그대로 둔다
+  const replaceText = useCallback(
+    (textarea: HTMLTextAreaElement, search: string, replacement: string): number => {
+      const current = valueRef.current;
+      const index = current.indexOf(search);
+      if (index === -1) return -1;
+
+      const caret = textarea.selectionStart;
+      const searchEnd = index + search.length;
+      const end = index + replacement.length;
+      applyChange(current.slice(0, index) + replacement + current.slice(searchEnd));
+
+      if (caret <= index) moveCaret(textarea, caret);
+      else if (caret >= searchEnd) moveCaret(textarea, caret + end - searchEnd);
+      else moveCaret(textarea, end);
+      return end;
+    },
+    [applyChange]
+  );
+
+  // 이미지 한 장을 position 자리에 올린다. 다음 이미지를 이어 넣을 위치를 돌려준다
   const handleImageUpload = useCallback(
-    async (file: File) => {
+    async (
+      file: File,
+      textarea: HTMLTextAreaElement,
+      position: number
+    ): Promise<number> => {
       const placeholder = `![업로드 중: ${file.name}...](uploading-${Date.now()})`;
 
-      // 현재 커서 위치에 플레이스홀더 삽입
-      const newValue = valueRef.current + "\n" + placeholder;
-      applyChange(newValue);
+      // 커서 위치에 플레이스홀더 삽입
+      const placeholderEnd = insertAt(textarea, position, placeholder);
 
       const result = await uploadImage(file);
 
       // 플레이스홀더를 실제 이미지로 교체
       if (result) {
-        applyChange(
-          valueRef.current.replace(
-            placeholder,
-            `![${file.name}](${result.url})`
-          )
+        const end = replaceText(
+          textarea,
+          placeholder,
+          `![${file.name}](${result.url})`
         );
-      } else {
-        // 실패 시 플레이스홀더 제거
-        applyChange(
-          valueRef.current
-            .replace(placeholder + "\n", "")
-            .replace("\n" + placeholder, "")
-            .replace(placeholder, "")
-        );
+        return end === -1 ? placeholderEnd : end;
       }
+
+      // 실패 시 플레이스홀더와 함께 넣은 줄바꿈 하나까지 제거
+      for (const target of ["\n" + placeholder, placeholder + "\n", placeholder]) {
+        const end = replaceText(textarea, target, "");
+        if (end !== -1) return end;
+      }
+      return position;
     },
-    [uploadImage, applyChange]
+    [uploadImage, insertAt, replaceText]
   );
 
-  // 여러 파일 처리
+  // 여러 파일 처리 — 커서 위치부터 고른 순서대로 이어 넣는다
   const handleImageFiles = useCallback(
-    async (files: FileList | File[]) => {
+    async (
+      files: FileList | File[],
+      textarea: HTMLTextAreaElement,
+      position: number
+    ) => {
       const imageFiles = Array.from(files).filter((f) =>
         f.type.startsWith("image/")
       );
 
+      let next = position;
       for (const file of imageFiles) {
-        await handleImageUpload(file);
+        next = await handleImageUpload(file, textarea, next);
       }
     },
     [handleImageUpload]
@@ -101,7 +162,7 @@ export function MarkdownEditor({
 
   // Paste 핸들러
   const handlePaste = useCallback(
-    async (event: React.ClipboardEvent) => {
+    async (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
       const items = event.clipboardData?.items;
       if (!items) return;
 
@@ -115,7 +176,8 @@ export function MarkdownEditor({
 
       if (imageFiles.length > 0) {
         event.preventDefault();
-        await handleImageFiles(imageFiles);
+        const textarea = event.currentTarget;
+        await handleImageFiles(imageFiles, textarea, textarea.selectionStart);
       }
     },
     [handleImageFiles]
@@ -123,7 +185,7 @@ export function MarkdownEditor({
 
   // Drop 핸들러
   const handleDrop = useCallback(
-    async (event: React.DragEvent) => {
+    async (event: React.DragEvent<HTMLTextAreaElement>) => {
       const files = event.dataTransfer?.files;
       if (!files) return;
 
@@ -133,19 +195,28 @@ export function MarkdownEditor({
 
       if (imageFiles.length > 0) {
         event.preventDefault();
-        await handleImageFiles(imageFiles);
+        const textarea = event.currentTarget;
+        await handleImageFiles(imageFiles, textarea, textarea.selectionStart);
       }
     },
     [handleImageFiles]
   );
 
+  // 미디어 라이브러리를 연 에디터의 textarea. 창을 여는 동안 포커스는 잃어도 커서 위치는 남아 있다
+  const mediaTargetRef = useRef<HTMLTextAreaElement | null>(null);
+
   // 미디어 라이브러리에서 선택
   const handleMediaLibrarySelect = useCallback(
     (url: string, filename: string) => {
       const imageMarkdown = `![${filename}](${url})`;
-      applyChange(valueRef.current + "\n" + imageMarkdown);
+      const textarea = mediaTargetRef.current;
+      if (!textarea) {
+        applyChange(valueRef.current + "\n" + imageMarkdown);
+        return;
+      }
+      insertAt(textarea, textarea.selectionStart, imageMarkdown);
     },
-    [applyChange]
+    [applyChange, insertAt]
   );
 
   // 기본 이미지 커맨드를 파일 업로드 커맨드로 교체
@@ -162,7 +233,9 @@ export function MarkdownEditor({
           title: "이미지 업로드",
         },
         icon: <HiOutlinePhoto style={{ width: 12, height: 12 }} />,
-        execute: () => {
+        execute: (state, api) => {
+          // 파일 선택 창이 뜨기 전, 버튼을 누른 시점의 커서 위치를 잡아 둔다
+          const position = state.selection.start;
           const input = document.createElement("input");
           input.type = "file";
           input.accept = "image/*";
@@ -170,7 +243,7 @@ export function MarkdownEditor({
           input.onchange = async (e) => {
             const files = (e.target as HTMLInputElement).files;
             if (files && files.length > 0) {
-              await handleImageFiles(files);
+              await handleImageFiles(files, api.textArea, position);
             }
           };
           input.click();
@@ -190,7 +263,8 @@ export function MarkdownEditor({
         title: "미디어 라이브러리에서 선택",
       },
       icon: <HiOutlineSquares2X2 style={{ width: 12, height: 12 }} />,
-      execute: () => {
+      execute: (_state, api) => {
+        mediaTargetRef.current = api.textArea;
         setIsMediaLibraryOpen(true);
       },
     },
